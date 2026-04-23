@@ -1,0 +1,10 @@
+# Ignorar dependencias de Node (Frontend)
+salud-IA/node_modules/
+salud-IA/.expo/
+
+# Ignorar entorno virtual de Python (Backend)
+salud-IA-python/venv/
+salud-IA-python/__pycache__/
+
+# ¡CRÍTICO! Ignorar variables de entorno
+**/.env
