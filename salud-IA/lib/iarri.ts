@@ -17,6 +17,8 @@ export interface DatosTerritorial {
     ear: number;
     iarri_calculado: number | null;
     nivel_riesgo: string | null;
+    latitud: number | null;
+    longitud: number | null;
 }
 
 export interface IARRIResult {
@@ -163,6 +165,23 @@ export async function obtenerMunicipios(): Promise<
     const { data, error } = await supabase
         .from('datos_territoriales')
         .select('id, municipio, estado, nivel_riesgo')
+        .order('municipio');
+
+    if (error) return [];
+    return data || [];
+}
+
+/**
+ * Obtiene todos los municipios con coordenadas para el mapa
+ */
+export async function obtenerMunicipiosConCoordenadas(): Promise<
+    Pick<DatosTerritorial, 'id' | 'municipio' | 'estado' | 'iarri_calculado' | 'nivel_riesgo' | 'latitud' | 'longitud'>[]
+> {
+    const { data, error } = await supabase
+        .from('datos_territoriales')
+        .select('id, municipio, estado, iarri_calculado, nivel_riesgo, latitud, longitud')
+        .not('latitud', 'is', null)
+        .not('longitud', 'is', null)
         .order('municipio');
 
     if (error) return [];

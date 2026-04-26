@@ -3,7 +3,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { calcularIARRI, type IARRIResult } from '@/lib/iarri';
 import { supabase } from '@/lib/supabase';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -20,9 +20,10 @@ export default function InicioScreen() {
   const [perfil, setPerfil] = useState<any>(null);
   const [territorio, setTerritorio] = useState<any>(null);
   const [iarriResult, setIarriResult] = useState<IARRIResult | null>(null);
+  const [progreso, setProgreso] = useState<any>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const cargarDatos = async () => {
+  const cargarDatos = useCallback(async () => {
     if (!user) return;
 
     // Cargar perfil
@@ -47,11 +48,19 @@ export default function InicioScreen() {
         setIarriResult(result);
       }
     }
-  };
+
+    // Cargar progreso
+    const { data: progData } = await supabase
+      .from('progreso_gamificacion')
+      .select('*')
+      .eq('id_usuario', user.id)
+      .single();
+    if (progData) setProgreso(progData);
+  }, [user]);
 
   useEffect(() => {
     cargarDatos();
-  }, [user]);
+  }, [cargarDatos]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -68,14 +77,23 @@ export default function InicioScreen() {
     }
   };
 
-  const getRiskEmoji = (nivel: string) => {
-    switch (nivel) {
-      case 'Bajo': return '';
-      case 'Medio': return '';
-      case 'Alto': return '';
-      default: return '';
-    }
-  };
+  // Stats
+  const insigniasCount = [
+    progreso?.arquitecto_bioactivo,
+    progreso?.disenador_preventivo,
+    progreso?.agente_metabolico,
+  ].filter(Boolean).length;
+
+  const retosCount = [
+    progreso?.reto_caminar_completado,
+    progreso?.reto_redisena_completado,
+    progreso?.reto_comida_completado,
+    progreso?.reto_verde_completado,
+    progreso?.reto_documento_completado,
+  ].filter(Boolean).length;
+
+  const cursoCount = progreso?.curso_insulina_completado ? 1 : 0;
+  const puntos = progreso?.puntos_totales || 0;
 
   return (
     <ScrollView
@@ -86,7 +104,7 @@ export default function InicioScreen() {
       {/* Header */}
       <View style={styles.headerSection}>
         <Text style={[styles.greeting, { color: colors.textSecondary }]}>
-          Hola, {perfil?.nombre || user?.email?.split('@')[0] || 'Usuario'}
+          Hola, {perfil?.nombre || user?.email?.split('@')[0] || 'Usuario'} 👋
         </Text>
         <Text style={[styles.headerTitle, { color: colors.text }]}>
           Tu Salud Territorial
@@ -106,13 +124,13 @@ export default function InicioScreen() {
               </Text>
               <View style={[styles.riskBadge, { backgroundColor: getRiskColor(iarriResult.nivel) + '20' }]}>
                 <Text style={[styles.riskBadgeText, { color: getRiskColor(iarriResult.nivel) }]}>
-                  {getRiskEmoji(iarriResult.nivel)} {iarriResult.nivel}
+                  {iarriResult.nivel}
                 </Text>
               </View>
             </View>
             {territorio && (
               <Text style={[styles.municipioText, { color: colors.textSecondary }]}>
-                {territorio.municipio}, {territorio.estado}
+                📍 {territorio.municipio}, {territorio.estado}
               </Text>
             )}
 
@@ -149,7 +167,7 @@ export default function InicioScreen() {
           </>
         ) : (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyEmoji}></Text>
+            <Text style={styles.emptyEmoji}>🏘️</Text>
             <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
               No hay datos de tu territorio aún.{'\n'}Pide a tu administrador que asocie tu perfil con un municipio.
             </Text>
@@ -160,19 +178,36 @@ export default function InicioScreen() {
       {/* Info Cards */}
       <View style={styles.infoRow}>
         <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={styles.infoEmoji}></Text>
-          <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Pasos hoy</Text>
-          <Text style={[styles.infoValue, { color: colors.text }]}>--</Text>
+          <Text style={styles.infoEmoji}>⭐</Text>
+          <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Puntos</Text>
+          <Text style={[styles.infoValue, { color: colors.tint }]}>{puntos}</Text>
         </View>
         <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={styles.infoEmoji}></Text>
+          <Text style={styles.infoEmoji}>🏅</Text>
           <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Insignias</Text>
-          <Text style={[styles.infoValue, { color: colors.text }]}>0/3</Text>
+          <Text style={[styles.infoValue, { color: colors.text }]}>{insigniasCount}/3</Text>
         </View>
         <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={styles.infoEmoji}></Text>
-          <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Cursos</Text>
-          <Text style={[styles.infoValue, { color: colors.text }]}>0/1</Text>
+          <Text style={styles.infoEmoji}>🎯</Text>
+          <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Retos</Text>
+          <Text style={[styles.infoValue, { color: colors.text }]}>{retosCount}/5</Text>
+        </View>
+      </View>
+
+      {/* Quick status */}
+      <View style={[styles.statusCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Text style={[styles.statusTitle, { color: colors.text }]}>Estado del programa</Text>
+        <View style={styles.statusRow}>
+          <Text style={styles.statusEmoji}>{cursoCount ? '✅' : '⬜'}</Text>
+          <Text style={[styles.statusText, { color: colors.text }]}>Microcurso</Text>
+        </View>
+        <View style={styles.statusRow}>
+          <Text style={styles.statusEmoji}>{retosCount === 5 ? '✅' : `${retosCount}/5`}</Text>
+          <Text style={[styles.statusText, { color: colors.text }]}>Retos completados</Text>
+        </View>
+        <View style={styles.statusRow}>
+          <Text style={styles.statusEmoji}>{(progreso?.acciones_implementadas || 0) > 0 ? '✅' : '⬜'}</Text>
+          <Text style={[styles.statusText, { color: colors.text }]}>Acciones implementadas: {progreso?.acciones_implementadas || 0}</Text>
         </View>
       </View>
 
@@ -229,7 +264,7 @@ const styles = StyleSheet.create({
   emptyState: { alignItems: 'center', paddingVertical: 24 },
   emptyEmoji: { fontSize: 48, marginBottom: 12 },
   emptyText: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
-  infoRow: { flexDirection: 'row', gap: 10, marginBottom: 24 },
+  infoRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
   infoCard: {
     flex: 1,
     borderRadius: 16,
@@ -240,6 +275,21 @@ const styles = StyleSheet.create({
   infoEmoji: { fontSize: 28, marginBottom: 8 },
   infoLabel: { fontSize: 11, fontWeight: '600', marginBottom: 4 },
   infoValue: { fontSize: 20, fontWeight: '800' },
+  statusCard: {
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+  },
+  statusTitle: { fontSize: 16, fontWeight: '700', marginBottom: 12 },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 6,
+  },
+  statusEmoji: { fontSize: 18, width: 30 },
+  statusText: { fontSize: 14, flex: 1 },
   logoutButton: {
     borderWidth: 1.5,
     borderRadius: 12,
