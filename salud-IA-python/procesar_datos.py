@@ -82,33 +82,10 @@ DATOS_SIMULACION = [
     ("Teziutlán", "Puebla", 55, 42, 40, 55, 48, 19.8147, -97.3564),
 ]
 
-# Códigos SCIAN para clasificación de establecimientos en DENUE
-# Comida rápida / no saludable
-SCIAN_COMIDA_RAPIDA = [
-    "722515",  # Restaurantes de comida rápida (hamburguesas, hot dogs, pizzas, pollos)
-    "722517",  # Restaurantes de comida rápida (tacos, tortas, etc.)
-    "461160",  # Comercio al por menor de dulces y materias primas para repostería
-    "461170",  # Comercio al por menor de paletas de hielo y helados
-]
-
-# Comida saludable / mercados
-SCIAN_COMIDA_SALUDABLE = [
-    "461130",  # Comercio al por menor de frutas y verduras frescas
-    "461110",  # Comercio al por menor de abarrotes
-    "461121",  # Comercio al por menor de carnes rojas
-    "461122",  # Comercio al por menor de carne de aves
-    "461123",  # Comercio al por menor de pescados y mariscos
-]
-
-# Equipamiento deportivo
-SCIAN_DEPORTIVO = [
-    "711211",  # Equipos deportivos profesionales
-    "711212",  # Deportistas profesionales independientes
-    "713941",  # Clubes deportivos
-    "713942",  # Centros de acondicionamiento físico (gimnasios)
-    "713943",  # Boliches, billares y similares
-]
-
+# Palabras clave estratégicas para búsqueda en texto del DENUE
+KEYWORDS_COMIDA_RAPIDA = ["tacos", "pizza", "hamburguesa", "antojitos", "pollo"]
+KEYWORDS_COMIDA_SALUDABLE = ["frutas", "verduras", "carniceria", "pescaderia", "mercado"]
+KEYWORDS_DEPORTIVO = ["gimnasio", "deportivo", "cancha"]
 
 def normalizar(valor: float, min_val: float = 0.0, max_val: float = 100.0) -> float:
     """Normaliza un valor al rango [0, 1]."""
@@ -144,10 +121,9 @@ def clasificar_nivel(iarri: float) -> str:
 # ============================================================
 
 def consultar_denue_buscar(condicion: str, latitud: float, longitud: float,
-                           metros: int = 5000) -> list:
+                               metros: int = 5000) -> list:
     """
-    Consulta la API del DENUE para buscar establecimientos por condición
-    en un radio de metros alrededor de coordenadas dadas.
+    Consulta la API del DENUE de forma segura y blindada contra respuestas de texto.
     """
     url = (
         f"https://www.inegi.org.mx/app/api/denue/v1/consulta/buscar/"
@@ -156,12 +132,19 @@ def consultar_denue_buscar(condicion: str, latitud: float, longitud: float,
     try:
         resp = requests.get(url, timeout=30)
         resp.raise_for_status()
+        
+        # Intentamos convertir la respuesta a JSON
         data = resp.json()
-        if isinstance(data, list):
-            return data
-        return []
+        
+        # Blindaje: Si el INEGI devuelve un texto ("No se encontró info"), esto lo atrapa
+        if not isinstance(data, list):
+            return []
+            
+        return data
+        
     except Exception as e:
-        print(f"   ⚠️  Error consultando DENUE ({condicion}): {e}")
+        # Si la API se cae o devuelve basura, lo silenciamos y retornamos lista vacía
+        print(f"   ⚠️  Error técnico con INEGI ({condicion}): Respuesta inesperada del servidor")
         return []
 
 
@@ -189,26 +172,35 @@ def consultar_denue_cuantificar(actividad: str, area_geo: str) -> int:
         return 0
 
 
-def obtener_datos_denue_municipio(municipio: str, latitud: float,
-                                   longitud: float) -> dict:
+def obtener_datos_denue_municipio(municipio: str, latitud: float, longitud: float) -> dict:
     """
-    Obtiene métricas de un municipio consultando la API del DENUE.
-    Retorna un dict con conteos de establecimientos por categoría.
+    Obtiene métricas en un radio caminable (5km) usando palabras clave estratégicas.
     """
-    clave_geo = CLAVES_MUNICIPIOS.get(municipio, "")
-    print(f"   📡 Consultando DENUE para {municipio} (clave: {clave_geo})...")
+    print(f"  📡 Consultando DENUE para {municipio} en radio de 5km...")
 
-    # Buscar establecimientos en radio de 5km del centro del municipio
-    comida_rapida = consultar_denue_buscar("comida rapida", latitud, longitud, 5000)
-    comida_saludable = consultar_denue_buscar("frutas verduras", latitud, longitud, 5000)
-    deportivos = consultar_denue_buscar("gimnasio", latitud, longitud, 5000)
-    parques = consultar_denue_buscar("parque", latitud, longitud, 5000)
+    # Búsquedas iterativas por palabras clave
+    total_comida_rapida = sum(
+        len(consultar_denue_buscar(kw, latitud, longitud, 5000)) 
+        for kw in KEYWORDS_COMIDA_RAPIDA
+    )
+    
+    total_comida_saludable = sum(
+        len(consultar_denue_buscar(kw, latitud, longitud, 5000)) 
+        for kw in KEYWORDS_COMIDA_SALUDABLE
+    )
+    
+    total_deportivos = sum(
+        len(consultar_denue_buscar(kw, latitud, longitud, 5000)) 
+        for kw in KEYWORDS_DEPORTIVO
+    )
+
+    total_parques = len(consultar_denue_buscar("parque", latitud, longitud, 5000))
 
     resultado = {
-        "comida_rapida": len(comida_rapida),
-        "comida_saludable": len(comida_saludable),
-        "deportivos": len(deportivos),
-        "parques": len(parques),
+        "comida_rapida": total_comida_rapida,
+        "comida_saludable": total_comida_saludable,
+        "deportivos": total_deportivos,
+        "parques": total_parques,
     }
 
     print(f"      🍔 Comida rápida: {resultado['comida_rapida']}")
@@ -217,7 +209,6 @@ def obtener_datos_denue_municipio(municipio: str, latitud: float,
     print(f"      🌳 Parques: {resultado['parques']}")
 
     return resultado
-
 
 def calcular_variables_desde_denue(datos_denue: dict) -> dict:
     """
