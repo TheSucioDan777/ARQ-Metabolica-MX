@@ -62,11 +62,11 @@ export default function MapaScreen() {
                 // Ocultar elementos nativos para que prevalezca OpenStreetMap
                 showsBuildings={false}
                 showsIndoors={false}
-                mapType="standard" 
+                mapType="none" 
             >
                 {/* Capa obligatoria de OpenStreetMap solicitada en la rúbrica */}
                 <UrlTile
-                    urlTemplate="https://.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                    urlTemplate="https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"
                     maximumZ={19}
                     flipY={false}
                 />

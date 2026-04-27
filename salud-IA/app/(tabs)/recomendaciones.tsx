@@ -1,18 +1,18 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import { Colors } from '@/constants/theme';
+import { useAuth } from '@/contexts/AuthContext';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { calcularIARRI } from '@/lib/iarri';
+import { supabase } from '@/lib/supabase';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-    StyleSheet,
-    View,
-    Text,
-    ScrollView,
-    TouchableOpacity,
     Alert,
     Platform,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from 'react-native';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/lib/supabase';
-import { calcularIARRI, type IARRIResult } from '@/lib/iarri';
 
 interface RecomendacionItem {
     id: string;
@@ -122,6 +122,8 @@ export default function RecomendacionesScreen() {
     const colorScheme = useColorScheme() ?? 'light';
     const colors = Colors[colorScheme];
     const { user } = useAuth();
+    
+    // Estados estrictamente necesarios para esta pantalla
     const [nivel, setNivel] = useState<string>('');
     const [accionesImpl, setAccionesImpl] = useState<string[]>([]);
     const [totalAcciones, setTotalAcciones] = useState(0);
@@ -129,32 +131,42 @@ export default function RecomendacionesScreen() {
     const cargarDatos = useCallback(async () => {
         if (!user) return;
 
-        // Cargar nivel de riesgo
+        // 1. Cargar nivel de riesgo de forma segura
         const { data } = await supabase
             .from('perfiles_usuarios')
-            .select('datos_territoriales(av, ic, ed, ear, im)')
+            .select('*, datos_territoriales(*)')
             .eq('id', user.id)
             .single();
+
         if (data?.datos_territoriales) {
-            const t = data.datos_territoriales as any;
-            const result = calcularIARRI({
-                av: Number(t.av), ic: Number(t.ic), ed: Number(t.ed),
-                ear: Number(t.ear), im: Number(t.im),
-            });
-            setNivel(result.nivel);
+            // Soporta tanto si Supabase devuelve objeto como arreglo
+            const t = Array.isArray(data.datos_territoriales) 
+                ? data.datos_territoriales[0] 
+                : data.datos_territoriales;
+
+            if (t) {
+                const result = calcularIARRI({
+                    av: Number(t.av || 0), 
+                    ic: Number(t.ic || 0), 
+                    ed: Number(t.ed || 0),
+                    ear: Number(t.ear || 0), 
+                    im: Number(t.im || 0),
+                });
+                setNivel(result.nivel); // Esto habilita que los tips se pinten
+            }
         }
 
-        // Cargar acciones implementadas
+        // 2. Cargar progreso de los botones
         const { data: progData } = await supabase
             .from('progreso_gamificacion')
             .select('acciones_implementadas, acciones_detalle')
             .eq('id_usuario', user.id)
             .single();
+
         if (progData) {
             setTotalAcciones(progData.acciones_implementadas || 0);
-            const detalle = progData.acciones_detalle;
-            if (Array.isArray(detalle)) {
-                setAccionesImpl(detalle as string[]);
+            if (Array.isArray(progData.acciones_detalle)) {
+                setAccionesImpl(progData.acciones_detalle as string[]);
             }
         }
     }, [user]);
@@ -279,7 +291,6 @@ export default function RecomendacionesScreen() {
 
             {nivel ? (
                 <>
-                    {/* Nivel Banner */}
                     <View style={[styles.nivelBanner, {
                         backgroundColor: nivel === 'Bajo' ? colors.riskLow + '15' :
                             nivel === 'Medio' ? colors.riskMedium + '15' :
@@ -307,7 +318,6 @@ export default function RecomendacionesScreen() {
                         </Text>
                     </View>
 
-                    {/* Sección: Intervenciones en tu Entorno */}
                     {entornoRecs.length > 0 && (
                         <>
                             <View style={styles.sectionHeader}>
@@ -325,7 +335,6 @@ export default function RecomendacionesScreen() {
                         </>
                     )}
 
-                    {/* Sección: Rediseño de tu Espacio */}
                     {espacioRecs.length > 0 && (
                         <>
                             <View style={styles.sectionHeader}>

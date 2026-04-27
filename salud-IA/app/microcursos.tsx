@@ -153,37 +153,53 @@ export default function MicrocursosScreen() {
         setShowExplicacion(true);
 
         setTimeout(() => {
-            const nuevasRespuestas = [...respuestas, opcion];
-            setRespuestas(nuevasRespuestas);
+            // FIX 1: Usar la forma funcional para evitar el "Stale Closure"
+            setRespuestas((prevRespuestas) => {
+                const nuevasRespuestas = [...prevRespuestas, opcion];
+                
+                // Movemos la lógica de avance DENTRO de la actualización para asegurar sincronía
+                if (preguntaActual < QUIZ.length - 1) {
+                    setPreguntaActual(preguntaActual + 1);
+                } else {
+                    // Calcular score con el arreglo más fresco
+                    const score = nuevasRespuestas.filter(
+                        (r, i) => r === QUIZ[i].correcta
+                    ).length;
+                    guardarResultado(score);
+                    setFase('resultado');
+                }
+                return nuevasRespuestas;
+            });
+
             setSeleccion(null);
             setShowExplicacion(false);
-
-            if (preguntaActual < QUIZ.length - 1) {
-                setPreguntaActual(preguntaActual + 1);
-            } else {
-                // Calcular score
-                const score = nuevasRespuestas.filter(
-                    (r, i) => r === QUIZ[i].correcta
-                ).length;
-                guardarResultado(score);
-                setFase('resultado');
-            }
         }, 2500);
     };
 
     const guardarResultado = async (score: number) => {
         if (!user) return;
-        const puntos = score * 20; // 20 puntos por respuesta correcta
-        await supabase
-            .from('progreso_gamificacion')
-            .update({
-                curso_insulina_completado: true,
-                quiz_score: score,
-                arquitecto_bioactivo: score >= 3, // Insignia si ≥3/5
-                puntos_totales: puntos,
-                updated_at: new Date().toISOString(),
-            })
-            .eq('id_usuario', user.id);
+        const puntos = score * 20; 
+        
+        // FIX 2: Agregar bloque try/catch para evitar bloqueos silenciosos
+        try {
+            const { error } = await supabase
+                .from('progreso_gamificacion')
+                .update({
+                    curso_insulina_completado: true,
+                    quiz_score: score,
+                    arquitecto_bioactivo: score >= 3, 
+                    puntos_totales: puntos,
+                    updated_at: new Date().toISOString(),
+                })
+                .eq('id_usuario', user.id);
+
+            if (error) throw error;
+            console.log(" Progreso guardado con éxito");
+            
+        } catch (error) {
+            console.error("Error al guardar el progreso en Supabase:", error);
+            // Opcional: Podrías usar Alert.alert() aquí para avisarle al usuario
+        }
     };
 
     const reiniciarQuiz = () => {

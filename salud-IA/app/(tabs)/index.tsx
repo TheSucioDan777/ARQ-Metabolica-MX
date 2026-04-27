@@ -3,7 +3,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { calcularIARRI, type IARRIResult } from '@/lib/iarri';
 import { supabase } from '@/lib/supabase';
-import React, { useEffect, useState, useCallback } from 'react';
+import { useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -22,6 +23,7 @@ export default function InicioScreen() {
   const [iarriResult, setIarriResult] = useState<IARRIResult | null>(null);
   const [progreso, setProgreso] = useState<any>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const router = useRouter();
 
   const cargarDatos = useCallback(async () => {
     if (!user) return;
@@ -32,9 +34,15 @@ export default function InicioScreen() {
       .select('*, datos_territoriales(*)')
       .eq('id', user.id)
       .single();
+if (perfilData) {
+  
+     if (perfilData.test_inicial_completado === false || perfilData.test_inicial_completado === null) {
+          router.replace('/onboarding-test'); // Lo expulsa inmediatamente a la pantalla del test
+          return; // Detiene la carga del inicio
+      }
 
-    if (perfilData) {
       setPerfil(perfilData);
+      // Solo verificamos que el objeto exista
       if (perfilData.datos_territoriales) {
         const t = perfilData.datos_territoriales;
         setTerritorio(t);
@@ -48,7 +56,6 @@ export default function InicioScreen() {
         setIarriResult(result);
       }
     }
-
     // Cargar progreso
     const { data: progData } = await supabase
       .from('progreso_gamificacion')

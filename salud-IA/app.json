@@ -8,7 +8,7 @@
     "scheme": "saludia",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "ios": {
+    "ios": {    
       "supportsTablet": true
     },
     "android": {
@@ -19,7 +19,13 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.theeduar69.saludIA",
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyBOo9ZS5dDhBqoxrM6dYSc-g2Jeqb3me-A"
+        }
+      }
     },
     "web": {
       "output": "static",
@@ -43,6 +49,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "892de144-3893-43bf-b0ab-9b7ad6ed477b"
+      }
     }
   }
 }
